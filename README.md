@@ -69,6 +69,8 @@ In your threat hunting in Wazuh, you will now see all the events:
 ## Known gotchas
 
 * `action` and `extra_data` are **static/reserved field names** in Wazuh - trying to match them with `<field name="action">`/`<field name="extra_data">` fails rule loading with `Field 'X' is static.` and takes the whole manager down. That's why the decoder emits `naxsi_action` / `naxsi_data` instead of the "obvious" names.
+* `naxsi_error.log` isn't real RFC3164 syslog (no priority/hostname/program header) - the `syslog` `log_format` on the agent side just means "plain text, line by line"; all the actual field extraction happens in the decoder's `regex`, not from a syslog header.
+* One `NAXSI_FMT:` line can carry more than one matched rule (multiple `cscoreN`/`scoreN`/`zoneN`/`idN`/`var_nameN` groups) - the decoder doesn't enumerate them individually since the count varies; they all land in the single `naxsi_data` field, which the attack-class rules regex-match against (`\$SQL`, `\$XSS`, ...).
 
 ## Related repositories
 
@@ -77,5 +79,3 @@ In your threat hunting in Wazuh, you will now see all the events:
 | [Wazuh-Antimalware-Stack](https://github.com/stylersnico/Wazuh-Antimalware-Stack) | the Wazuh manager setup and dashboards: Naxsi blocks (level 8-12) show in *Top alerts* and *All alerts level 7+* |
 | [Custom-Naxsi-Crowdsec-Configs](https://github.com/stylersnico/Custom-Naxsi-Crowdsec-Configs) | the reverse proxy producing the Naxsi log |
 | [OPNsense-Wazuh-Integration](https://github.com/stylersnico/OPNsense-Wazuh-Integration) | the firewall in front of it, by syslog |
-* `naxsi_error.log` isn't real RFC3164 syslog (no priority/hostname/program header) - the `syslog` `log_format` on the agent side just means "plain text, line by line"; all the actual field extraction happens in the decoder's `regex`, not from a syslog header.
-* One `NAXSI_FMT:` line can carry more than one matched rule (multiple `cscoreN`/`scoreN`/`zoneN`/`idN`/`var_nameN` groups) - the decoder doesn't enumerate them individually since the count varies; they all land in the single `naxsi_data` field, which the attack-class rules regex-match against (`\$SQL`, `\$XSS`, ...).
