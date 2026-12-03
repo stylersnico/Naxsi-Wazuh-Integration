@@ -9,50 +9,57 @@
   <group>naxsi,</group>
 </rule>
 
+<!-- Blocks, drops and forged lines are all in the naxsi_block group, which the
+     scan correlation (100207) counts. -->
 <rule id="100201" level="8">
   <if_sid>100200</if_sid>
   <field name="naxsi_action">block</field>
   <description>Naxsi WAF blocked a request on $(dstserver): $(url)</description>
-  <group>naxsi,attack,</group>
+  <group>naxsi,attack,naxsi_block,</group>
 </rule>
 
 <rule id="100202" level="8">
   <if_sid>100200</if_sid>
   <field name="naxsi_action">drop</field>
   <description>Naxsi WAF dropped a request on $(dstserver): $(url)</description>
-  <group>naxsi,attack,</group>
+  <group>naxsi,attack,naxsi_block,</group>
 </rule>
 
+<!-- The attack class comes from naxsi's own cscoreN= fields only: a client
+     cannot pick it with an argument named "$SQL". -->
 <rule id="100203" level="10">
   <if_sid>100201</if_sid>
-  <field name="naxsi_data">\$SQL</field>
+  <field name="naxsi_data">cscore\d+=\$SQL</field>
   <description>Naxsi WAF blocked a possible SQL injection attempt on $(dstserver): $(url)</description>
-  <group>naxsi,attack,sql_injection,pci_dss_6.5.1,</group>
+  <group>naxsi,attack,naxsi_block,sql_injection,pci_dss_6.5.1,</group>
 </rule>
 
 <rule id="100204" level="10">
   <if_sid>100201</if_sid>
-  <field name="naxsi_data">\$XSS</field>
+  <field name="naxsi_data">cscore\d+=\$XSS</field>
   <description>Naxsi WAF blocked a possible XSS attempt on $(dstserver): $(url)</description>
-  <group>naxsi,attack,xss,pci_dss_6.5.7,</group>
+  <group>naxsi,attack,naxsi_block,xss,pci_dss_6.5.7,</group>
 </rule>
 
 <rule id="100205" level="10">
   <if_sid>100201</if_sid>
-  <field name="naxsi_data">\$TRAVERSAL</field>
+  <field name="naxsi_data">cscore\d+=\$TRAVERSAL</field>
   <description>Naxsi WAF blocked a possible directory traversal attempt on $(dstserver): $(url)</description>
-  <group>naxsi,attack,</group>
+  <group>naxsi,attack,naxsi_block,</group>
 </rule>
 
 <rule id="100206" level="10">
   <if_sid>100201</if_sid>
-  <field name="naxsi_data">\$RFI</field>
+  <field name="naxsi_data">cscore\d+=\$RFI</field>
   <description>Naxsi WAF blocked a possible remote file inclusion attempt on $(dstserver): $(url)</description>
-  <group>naxsi,attack,</group>
+  <group>naxsi,attack,naxsi_block,</group>
 </rule>
 
+<!-- Counts the naxsi_block group, not rule 100201: a block that 100203-100206
+     classify becomes an alert of that child rule, which <if_matched_sid>100201
+     never counted. -->
 <rule id="100207" level="12" frequency="8" timeframe="120">
-  <if_matched_sid>100201</if_matched_sid>
+  <if_matched_group>naxsi_block</if_matched_group>
   <same_source_ip />
   <description>Multiple Naxsi WAF blocks from the same source IP within 2 minutes - possible scan on $(dstserver)</description>
   <group>naxsi,attack,recon,</group>
@@ -66,7 +73,7 @@
   <if_sid>100200</if_sid>
   <regex type="pcre2">&config=.*&config=|&uri=.*&uri=</regex>
   <description>Naxsi log line with forged fields (Host or URI header injection) on $(dstserver)</description>
-  <group>naxsi,attack,</group>
+  <group>naxsi,attack,naxsi_block,</group>
 </rule>
 
 </group>
