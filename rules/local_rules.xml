@@ -1,7 +1,10 @@
 <group name="naxsi,web,attack,">
 
+<!-- 31334 is the built-in "NAXSI warning" rule on the nginx-naxsi decoder: the
+     local copy of that decoder (decoders/nginx-naxsi.xml) fills naxsi_action. -->
 <rule id="100200" level="3">
-  <decoded_as>naxsi</decoded_as>
+  <if_sid>31334</if_sid>
+  <field name="naxsi_action">\w+</field>
   <description>Naxsi WAF event on $(dstserver)</description>
   <group>naxsi,</group>
 </rule>
@@ -53,6 +56,17 @@
   <same_source_ip />
   <description>Multiple Naxsi WAF blocks from the same source IP within 2 minutes - possible scan on $(dstserver)</description>
   <group>naxsi,attack,recon,</group>
+</rule>
+
+<!-- server= (Host header) and uri= are client data: a second "&config=" or
+     "&uri=" in the line means the client forged naxsi fields, e.g. to make a
+     block look like "config=learning". The real fields still follow. Raw "&"
+     on purpose: the Wazuh XML reader does not decode entities. -->
+<rule id="100208" level="10">
+  <if_sid>100200</if_sid>
+  <regex type="pcre2">&config=.*&config=|&uri=.*&uri=</regex>
+  <description>Naxsi log line with forged fields (Host or URI header injection) on $(dstserver)</description>
+  <group>naxsi,attack,</group>
 </rule>
 
 </group>

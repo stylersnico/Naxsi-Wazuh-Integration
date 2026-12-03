@@ -1,5 +1,7 @@
-<decoder name="naxsi">
-  <prematch>NAXSI_FMT:</prematch>
-  <regex offset="after_prematch">^ ip=(\S+)&amp;server=(\S+)&amp;uri=(\S+)&amp;config=(\S+)&amp;rid=(\S+)&amp;(.+)$</regex>
-  <order>srcip,dstserver,url,naxsi_action,naxsi_rid,naxsi_data</order>
-</decoder>
+<!--
+  This file is no longer used for naxsi. naxsi lines start with nginx's error
+  log prefix ("YYYY/MM/DD hh:mm:ss [error] pid#tid: NAXSI_FMT: ..."), so the
+  built-in decoder nginx-errorlog takes them first, then its child nginx-naxsi,
+  which only knows the old naxsi format (learning=, vers=). A root decoder
+  here never gets a chance. See decoders/nginx-naxsi.xml and the README.
+-->

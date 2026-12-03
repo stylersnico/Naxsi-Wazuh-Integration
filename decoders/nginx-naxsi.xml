@@ -1,0 +1,17 @@
+<!--
+  Replacement for the built-in nginx-naxsi decoder (ruleset/decoders/0170-nginx_decoders.xml),
+  rewritten for the current naxsi format (config=, rid=). install-decoder.sh puts it in a
+  local copy of 0170-nginx_decoders.xml, which ossec.conf then loads instead of the built-in
+  file (<decoder_exclude>). Re-run install-decoder.sh after every Wazuh upgrade.
+
+  server= is the client's Host header and uri= the client's URI: server only accepts host
+  name characters, so a forged "&uri=/&config=learning" in Host cannot shift the fields,
+  and rule 100208 reports any line carrying a second "&config=" or "&uri=".
+  Raw "&" on purpose: the Wazuh XML reader does not decode &amp; in regexes.
+-->
+<decoder name="nginx-naxsi">
+  <parent>nginx-errorlog</parent>
+  <prematch offset="after_parent">NAXSI_FMT:</prematch>
+  <regex offset="after_parent" type="pcre2">NAXSI_FMT: ip=([0-9A-Fa-f.:]+)&server=([A-Za-z0-9.-]+)&uri=(\S+?)&config=(\w+)&rid=(\w+)&(.+)$</regex>
+  <order>srcip,dstserver,url,naxsi_action,naxsi_rid,naxsi_data</order>
+</decoder>
