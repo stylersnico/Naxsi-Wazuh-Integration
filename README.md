@@ -4,9 +4,9 @@ The goal of this project is to ship [Naxsi](https://github.com/wargio/naxsi) WAF
 
 * Decoder for Naxsi's current `NAXSI_FMT:` log line format (`config=`, `rid=`), replacing Wazuh's built-in one
 * Rules for blocked/dropped requests, split by attack class (SQLi, XSS, traversal, RFI)
-* A correlation rule flagging repeated blocks from the same source IP (scan detection)
+* A correlation rule flagging repeated blocks from the same source IP (scan detection), whatever their attack class
 * A rule flagging log lines with forged fields (Host or URI injection meant to turn a block into `config=learning`)
-* Ready-to-paste agent `<localfile>` block for every vhost on the reverse-proxy
+* Ready-to-paste agent `<localfile>` block, a wildcard that covers every vhost on the reverse-proxy, new ones included
 
 --------
 
@@ -20,7 +20,7 @@ rules/
 └── local_rules.xml         # block/drop alerts + per-attack-class rules + scan correlation + forged lines
 install-decoder.sh          # installs nginx-naxsi.xml in a local copy of the built-in nginx decoders
 agent/
-└── naxsi_localfile.conf    # <localfile> entries, one per reverse-proxy vhost
+└── naxsi_localfile.conf    # <localfile> entry: /var/log/nginx/*/naxsi_error.log
 ```
 
 --------
@@ -68,7 +68,7 @@ Paste a real `naxsi_error.log` line, e.g.:
 
 Expected result: decoder `nginx-naxsi` matches with `naxsi_action: block`, rule `100201` (blocked) fires, then `100204` (XSS) fires as a child rule.
 
-A forged line, where the client put `&uri=/&config=learning&rid=0` in its Host header or URI, must give rule `100208` (level 10) instead of a quiet level 3 event.
+A forged line, where the client put `&uri=a&config=learning&rid=0` in its Host header, must give rule `100208` (level 10) instead of a quiet level 3 event. Twelve block lines from the same address in one `wazuh-logtest` session must end with rule `100207` (scan).
 
 --------
 
@@ -78,14 +78,19 @@ In your threat hunting in Wazuh, you will now see all the events:
 <img width="1703" height="1007" alt="image" src="https://github.com/user-attachments/assets/89769789-6203-4175-afd3-a1b3137e9e1c" />
 
 
+## Security audit
+
+See [SECURITY-AUDIT.md](SECURITY-AUDIT.md): the findings fixed after a review of this integration, with the attack each one allowed and how the fix was checked.
+
 ## Known gotchas
 
 * `action` and `extra_data` are **static/reserved field names** in Wazuh - trying to match them with `<field name="action">`/`<field name="extra_data">` fails rule loading with `Field 'X' is static.` and takes the whole manager down. That's why the decoder emits `naxsi_action` / `naxsi_data` instead of the "obvious" names.
 * The built-in `nginx-naxsi` decoder silently wins over any root decoder you add for `NAXSI_FMT:` lines: check with `wazuh-logtest` that the decoder name is `nginx-naxsi` **and** that `naxsi_action` is filled. Rules matching only on the built-in rule 31334 (level 3) never alert.
 * The Wazuh XML reader does not decode entities: write a raw `&` in decoder and rule regexes, not `&amp;`.
-* `server=` is the client's Host header and is written unescaped by Naxsi: never trust it for anything but display. The decoder only accepts host name characters there, and nginx 1.30 already rejects a Host containing `&` with a 400.
+* `server=` is the client's Host header and is written unescaped by Naxsi: never trust it for anything but display. The decoder accepts anything but `&` there: Naxsi leaves it empty for a request without Host (HTTP/1.0) and keeps the brackets of an IPv6 literal, and a host-name-only pattern left such lines undecoded (rule 31334 only, level 3). nginx accepts `&` and `=` in Host (it refuses `/`): a Host such as `x&uri=a&config=learning&rid=0` reaches the log when the request lands on a naxsi vhost, for instance one that is the default server. Rule 100208 is there for that.
 * `naxsi_error.log` isn't real RFC3164 syslog (no priority/hostname/program header) - the `syslog` `log_format` on the agent side just means "plain text, line by line"; all the actual field extraction happens in the decoder's `regex`, not from a syslog header.
-* One `NAXSI_FMT:` line can carry more than one matched rule (multiple `cscoreN`/`scoreN`/`zoneN`/`idN`/`var_nameN` groups) - the decoder doesn't enumerate them individually since the count varies; they all land in the single `naxsi_data` field, which the attack-class rules regex-match against (`\$SQL`, `\$XSS`, ...).
+* One `NAXSI_FMT:` line can carry more than one matched rule (multiple `cscoreN`/`scoreN`/`zoneN`/`idN`/`var_nameN` groups) - the decoder doesn't enumerate them individually since the count varies; they all land in the single `naxsi_data` field. The attack-class rules only look at Naxsi's own `cscoreN=` fields in it (`cscore\d+=\$SQL`, ...), and `naxsi_data` stops before nginx's `, client: ..., request: "..."` suffix: the raw request line cannot pick the class.
+* The scan correlation (100207) counts the `naxsi_block` group (100201-100206, 100208), not rule 100201 alone: a block that 100203-100206 classify becomes an alert of that child rule, which `<if_matched_sid>100201</if_matched_sid>` never counted.
 
 ## Related repositories
 
