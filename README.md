@@ -10,6 +10,17 @@ The goal of this project is to ship [Naxsi](https://github.com/wargio/naxsi) WAF
 
 --------
 
+## Wazuh 5.0
+
+This repository is the **Wazuh 4.x** version (XML decoder and rules). Wazuh 5.0 does not load XML rules, and its migration tool cannot rebuild this decoder: it extends the stock `nginx-errorlog` decoder, which the tool cannot recreate. On my 5.0 server (migrated in place from 4.14 in December 2026), the 5.0 version is built by `wazuh-manual-build.py` in [Wazuh-Antimalware-Stack](https://github.com/stylersnico/Wazuh-Antimalware-Stack#content-the-migration-tool-could-not-build):
+
+- the decoder, with the same checks as here, and rules 100200-100206 and 100208 with the same IDs, carried as the tag `wazuh4.rule.<id>` on each finding;
+- 100207 (repeated blocks from one source) as an OpenSearch Alerting monitor, since 5.0 has no frequency rules;
+- the *Web attacks* dashboard there reads the 5.0 findings.
+
+Two traps on 5.0: the stock **nginx integration is disabled by default**, and an event no enabled decoder handles is not indexed at all, so naxsi lines vanish until it is enabled. And the agent side does not change: the `<localfile>` block below works with the 4.x agent as with the 5.0 one.
+
+
 ## Structure
 
 ```
